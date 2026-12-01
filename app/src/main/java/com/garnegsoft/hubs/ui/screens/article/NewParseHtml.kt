@@ -194,7 +194,6 @@ fun parseChildElements(
             if (childrenElementsResult[childElementsIndex].first != null)
                 currentText += childrenElementsResult[childElementsIndex].first!!
 
-
             if (childrenElementsResult[childElementsIndex].second != null) {
                 if (currentText.isNotEmpty() && thisNode.previousElementSibling() != null
                     && thisNode.previousElementSibling()!!.tagName() != "pre"
@@ -205,7 +204,7 @@ fun parseChildElements(
                         var context = LocalContext.current
                         val focusManager = LocalFocusManager.current
                         ClickableText(
-                            text = thisElementCurrentText,
+                            text = AnnotatedString(thisElementCurrentText.text + LocalTextStyle.current.fontSize.toString(), thisElementCurrentText.spanStyles.map { it.copy(it.item.copy(fontSize = LocalTextStyle.current.fontSize)) }),
                             style = LocalTextStyle.current,
                             onClick = {
                                 focusManager.clearFocus(true)
@@ -247,7 +246,7 @@ fun parseChildElements(
             val context = LocalContext.current
             val focusManager = LocalFocusManager.current
             ClickableText(
-                text = currentText,
+                text = AnnotatedString(currentText.text + LocalTextStyle.current.fontSize.toString(), currentText.spanStyles.map { it.copy(it.item.copy(fontSize = LocalTextStyle.current.fontSize)) }),
                 style = LocalTextStyle.current,
                 onClick = {
                     focusManager.clearFocus(true)

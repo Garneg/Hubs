@@ -88,7 +88,7 @@ fun ArticleContent(
                 fontSize = fontSize
             )
         }
-        val elementsSettings = remember {
+        val elementsSettings = remember(fontSize) {
             ElementSettings(
                 fontSize = fontSize,
                 lineHeight = 1.5.em,
@@ -347,7 +347,7 @@ fun ArticleContent(
             }
             contentNodes?.let {
                 items(items = it) {
-                    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = lineHeight)) {
+                    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = lineHeight, fontSize = fontSize)) {
                         it?.invoke(spanStyle, elementsSettings)
                     }
                 }

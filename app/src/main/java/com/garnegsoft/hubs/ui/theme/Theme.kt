@@ -96,20 +96,3 @@ val m3LightColorScheme = lightColorScheme(
     surfaceVariant = Color(0xFFEBF0F7),
     outline = Color(0xFFB3B7BB)
 )
-
-@Preview
-@Composable
-fun HubsM3Theme() {
-    Material3Theme(
-        m3LightColorScheme
-    ) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            var checked by remember {
-                mutableStateOf(false)
-            }
-            Switch(checked = checked, onCheckedChange = { checked = !checked })
-
-        }
-
-    }
-}

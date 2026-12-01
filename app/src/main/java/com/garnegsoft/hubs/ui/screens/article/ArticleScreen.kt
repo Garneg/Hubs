@@ -3,20 +3,25 @@ package com.garnegsoft.hubs.ui.screens.article
 import android.content.Intent
 import android.util.Log
 import androidx.activity.compose.LocalActivity
+import androidx.collection.intIntMapOf
 import androidx.compose.animation.*
 import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.Transition
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -56,6 +61,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.MediaController
 import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
+import androidx.room.util.TableInfo
 import com.garnegsoft.hubs.GoogleFontProvider
 import com.garnegsoft.hubs.R
 import com.garnegsoft.hubs.api.dataStore.AuthDataController
@@ -71,7 +77,9 @@ import com.garnegsoft.hubs.ui.common.BaseMenuContainer
 import com.garnegsoft.hubs.ui.common.MenuItem
 import com.garnegsoft.hubs.ui.common.PlayerDialog
 import com.garnegsoft.hubs.ui.common.PlayerSnackbar
+import com.garnegsoft.hubs.ui.screens.settings.ArticleSettingsSheetContent
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -216,307 +224,350 @@ fun ArticleScreen(
     var articleContentParsed by rememberSaveable {
         mutableStateOf(false)
     }
-
-    Scaffold(
-        modifier = modifier,
-        topBar = {
-            HubsTopAppBar(
-                title = { Text(text = "Публикация") },
-                elevation = 0.dp,
-                navigationIcon = {
-                    IconButton(onClick = { onBackButtonClicked() }) {
-                        Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "")
-                    }
-                },
-                actions = {
-                    var showMoreMenu by remember { mutableStateOf(false) }
-
-                    val showMoreTransition = updateTransition(showMoreMenu)
-                    val showMoreMenuAlphaAnimated by showMoreTransition.animateFloat(
-                        { tween(durationMillis = 150) }
-                    ) {
-                        if (it) 1f else 0f
-                    }
-                    val showMoreMenuScaleAnimated by showMoreTransition.animateFloat(
-                        { tween(durationMillis = 150) }
-                    ) {
-                        if (it) 1f else 0.9f
-                    }
-                    val showMoreMenuOffsetAnimated by showMoreTransition.animateDp(
-                        { tween(durationMillis = 200) }
-                    ) {
-                        if (it) 0.dp else (-2).dp
-                    }
-
-                    Box {
-
-                        IconButton(
-                            onClick = { showMoreMenu = true }
-                        ) {
-                            Icon(imageVector = Icons.Default.MoreVert, contentDescription = "more")
+    val bottomSheetState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden, skipHalfExpanded = true)
+    ModalBottomSheetLayout(
+        sheetState = bottomSheetState,
+        sheetContent = {
+            Column(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(bottom = 100.dp)
+            ) {
+                ArticleSettingsSheetContent(
+                    onFontSizeChange = { fontSize = it.value },
+                    onLineHeightChange = {},
+                    onFontFamilyChange = {}
+                )
+            }
+        },
+        scrimColor = Color.Black.copy(0.5f)
+    ) {
+        Scaffold(
+            modifier = modifier,
+            topBar = {
+                HubsTopAppBar(
+                    title = { Text(text = "Публикация") },
+                    elevation = 0.dp,
+                    navigationIcon = {
+                        IconButton(onClick = { onBackButtonClicked() }) {
+                            Icon(imageVector = Icons.Default.ArrowBack, contentDescription = "")
                         }
-                        if (showMoreMenu || showMoreTransition.currentState) {
-                            Popup(
-                                properties = PopupProperties(
-                                    focusable = true,
-                                    dismissOnBackPress = true,
-                                    dismissOnClickOutside = true
-                                ),
-                                popupPositionProvider = object : PopupPositionProvider {
-                                    override fun calculatePosition(
-                                        anchorBounds: IntRect,
-                                        windowSize: IntSize,
-                                        layoutDirection: LayoutDirection,
-                                        popupContentSize: IntSize
-                                    ): IntOffset {
-                                        return IntOffset(
-                                            x = anchorBounds.right,
-                                            y = anchorBounds.bottom
-                                        )
-                                    }
+                    },
+                    actions = {
+                        var showMoreMenu by remember { mutableStateOf(false) }
 
-                                },
-                                onDismissRequest = { showMoreMenu = false }
+                        val showMoreTransition = updateTransition(showMoreMenu)
+                        val showMoreMenuAlphaAnimated by showMoreTransition.animateFloat(
+                            { tween(durationMillis = 150) }
+                        ) {
+                            if (it) 1f else 0f
+                        }
+                        val showMoreMenuScaleAnimated by showMoreTransition.animateFloat(
+                            { tween(durationMillis = 150) }
+                        ) {
+                            if (it) 1f else 0.9f
+                        }
+                        val showMoreMenuOffsetAnimated by showMoreTransition.animateDp(
+                            { tween(durationMillis = 150) }
+                        ) {
+                            if (it) 0.dp else (0).dp
+                        }
+
+                        Box {
+
+                            IconButton(
+                                onClick = { showMoreMenu = true }
                             ) {
-                                BaseMenuContainer(
-                                    modifier = Modifier
-                                        .graphicsLayer {
-                                            alpha = showMoreMenuAlphaAnimated
-//                                            translationX = (((1f - showMoreMenuScaleAnimated) * size.width))
-                                            translationY =
-                                                showMoreMenuOffsetAnimated.toPx() - (((1f - showMoreMenuScaleAnimated) * size.height))
-                                            scaleY = showMoreMenuScaleAnimated
-//                                            scaleX = showMoreMenuScaleAnimated
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "more"
+                                )
+                            }
+                            if (showMoreMenu || showMoreTransition.currentState) {
+                                Popup(
+                                    properties = PopupProperties(
+                                        focusable = true,
+                                        dismissOnBackPress = true,
+                                        dismissOnClickOutside = true
+                                    ),
+                                    popupPositionProvider = object : PopupPositionProvider {
+                                        override fun calculatePosition(
+                                            anchorBounds: IntRect,
+                                            windowSize: IntSize,
+                                            layoutDirection: LayoutDirection,
+                                            popupContentSize: IntSize
+                                        ): IntOffset {
+                                            return IntOffset(
+                                                x = anchorBounds.right,
+                                                y = anchorBounds.bottom
+                                            )
                                         }
+
+                                    },
+                                    onDismissRequest = { showMoreMenu = false }
                                 ) {
-                                    MenuItem(
-                                        title = "Поделиться",
-                                        icon = {
-                                            Icon(Icons.Outlined.Share, contentDescription = "")
-                                        },
-                                        onClick = {
-                                            if (article != null) context.startActivity(shareIntent)
-                                            showMoreMenu = false
-                                        }
-                                    )
-                                    if (articleSaved) {
+                                    BaseMenuContainer(
+                                        modifier = Modifier
+                                            .graphicsLayer {
+                                                alpha = showMoreMenuAlphaAnimated
+//                                            translationX = (((1f - showMoreMenuScaleAnimated) * size.width))
+                                                translationY =
+                                                    showMoreMenuOffsetAnimated.toPx() - (((1f - showMoreMenuScaleAnimated) * (size.height - 32.dp.toPx())))
+                                                scaleY = showMoreMenuScaleAnimated
+//                                            scaleX = showMoreMenuScaleAnimated
+                                            }
+                                    ) {
                                         MenuItem(
-                                            title = "Удалить из загруженных",
+                                            title = "Поделиться",
                                             icon = {
-                                                Icon(Icons.Outlined.Delete, contentDescription = "")
+                                                Icon(Icons.Outlined.Share, contentDescription = "")
                                             },
                                             onClick = {
-                                                viewModel.deleteSavedArticle(
-                                                    id = articleId,
-                                                    context = context
+                                                if (article != null) context.startActivity(
+                                                    shareIntent
                                                 )
                                                 showMoreMenu = false
-
                                             }
                                         )
-                                    } else {
+                                        val coroutineScope = rememberCoroutineScope()
                                         MenuItem(
-                                            title = "Загрузить",
+                                            title = "Внешний вид",
                                             icon = {
                                                 Icon(
-                                                    painterResource(R.drawable.article_download),
-                                                    contentDescription = "download article"
+                                                    painterResource(R.drawable.views_icon),
+                                                    contentDescription = "appearance"
                                                 )
                                             },
                                             onClick = {
-                                                viewModel.saveArticle(
-                                                    id = articleId,
-                                                    context = context
+                                                coroutineScope.launch {
+                                                    bottomSheetState.show()
+                                                    showMoreMenu = false
+                                                }
+                                            }
+                                        )
+                                        if (articleSaved) {
+                                            MenuItem(
+                                                title = "Удалить из загруженных",
+                                                icon = {
+                                                    Icon(
+                                                        Icons.Outlined.Delete,
+                                                        contentDescription = ""
+                                                    )
+                                                },
+                                                onClick = {
+                                                    viewModel.deleteSavedArticle(
+                                                        id = articleId,
+                                                        context = context
+                                                    )
+                                                    showMoreMenu = false
+
+                                                }
+                                            )
+                                        } else {
+                                            MenuItem(
+                                                title = "Загрузить",
+                                                icon = {
+                                                    Icon(
+                                                        painterResource(R.drawable.article_download),
+                                                        contentDescription = "download article"
+                                                    )
+                                                },
+                                                onClick = {
+                                                    viewModel.saveArticle(
+                                                        id = articleId,
+                                                        context = context
+                                                    )
+                                                    showMoreMenu = false
+                                                }
+                                            )
+                                        }
+
+                                        MenuItem(
+                                            title = "Послушать",
+                                            icon = {
+                                                Icon(
+                                                    painterResource(id = R.drawable.headphones),
+                                                    contentDescription = ""
                                                 )
+                                            },
+                                            onClick = {
+                                                showPlayerDialog = true
                                                 showMoreMenu = false
                                             }
                                         )
+
                                     }
-
-                                    MenuItem(
-                                        title = "Послушать",
-                                        icon = {
-                                            Icon(
-                                                painterResource(id = R.drawable.headphones),
-                                                contentDescription = ""
-                                            )
-                                        },
-                                        onClick = {
-                                            showPlayerDialog = true
-                                            showMoreMenu = false
-                                        }
-                                    )
-
                                 }
                             }
                         }
-                    }
-                })
-        },
-        backgroundColor = if (MaterialTheme.colors.isLight) MaterialTheme.colors.surface else MaterialTheme.colors.background,
-        snackbarHost = {
-            val mediaController = LocalMediaController.current
-            var showPlayerSnackBar by remember {
-                mutableStateOf(mediaController.value?.run { playbackState != Player.STATE_IDLE } ?: false)
-            }
-            val playPauseButtonState = rememberPlayPauseButtonState(mediaController.value)
+                    })
+            },
+            backgroundColor = if (MaterialTheme.colors.isLight) MaterialTheme.colors.surface else MaterialTheme.colors.background,
+            snackbarHost = {
+                val mediaController = LocalMediaController.current
+                var showPlayerSnackBar by remember {
+                    mutableStateOf(mediaController.value?.run { playbackState != Player.STATE_IDLE }
+                        ?: false)
+                }
+                val playPauseButtonState = rememberPlayPauseButtonState(mediaController.value)
 
-            LaunchedEffect(mediaController) {
-                mediaController.value?.addListener(object : Player.Listener {
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        showPlayerSnackBar = playbackState != Player.STATE_IDLE
-                        super.onPlaybackStateChanged(playbackState)
-                    }
-                })
-            }
-
-            if (showPlayerSnackBar) {
-                PlayerSnackbar(
-                    mediaController = mediaController.value,
-                    playPauseButtonState = playPauseButtonState,
-                    onClick = { showPlayerDialog = true }
-                )
-            }
-
-        },
-        bottomBar = {
-            article?.let { article ->
-                Box(modifier = Modifier.fillMaxWidth()) {
-                    AnimatedVisibility(
-                        modifier = Modifier.widthIn(max = 600.dp).align(Alignment.CenterEnd),
-                        visible = revealArticleContent && articleContentParsed,
-                        enter = slideInVertically { it } + fadeIn()
-                    ) {
-                        ArticleScreenBottomBar(
-                            article = article,
-                            enableBookmarkButton = userAuthenticated,
-                            onCommentsClick = onCommentsClick
-                        )
-                    }
+                LaunchedEffect(mediaController) {
+                    mediaController.value?.addListener(object : Player.Listener {
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            showPlayerSnackBar = playbackState != Player.STATE_IDLE
+                            super.onPlaybackStateChanged(playbackState)
+                        }
+                    })
                 }
 
-            }
-        }
-    ) {
-        val coroutineScope = rememberCoroutineScope()
-        LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) {
-            coroutineScope.launch {
-                delay(400) // minimal amount of time for article content to wait before appearing on screen (made to avoid flickering)
-                revealArticleContent = true
-            }
-        }
-        val hideContent by remember { derivedStateOf { article == null || !articleContentParsed || (article?.isCorporative == true && company == null) || !revealArticleContent } }
-        val skeletonOffsetAnimated by animateDpAsState(
-            if (hideContent) 0.dp else -16.dp
-        )
-        val googleFont = when (fontFamilyPreference) {
-            "" -> null
-            null -> null
-            else -> {
-                GoogleFont(fontFamilyPreference!!)
-            }
-        }
-
-        val fontFamily = googleFont?.let {
-            FontFamily(
-                Font(googleFont = googleFont, GoogleFontProvider),
-            )
-        } ?: FontFamily.Default
-
-        RevealContainer(
-            hideContent = hideContent,
-            overlappingContent = {
-                GenericSkeleton(
-                    modifier = Modifier
-                        .graphicsLayer {
-                            translationY = skeletonOffsetAnimated.toPx()
-                        }
-                        .fillMaxSize()
-                        .then(if (revealArticleContent) Modifier else Modifier.pointerInput(Unit) {}),
-                    articleId
-                )
-//				Box(modifier = Modifier.fillMaxSize().background(Color.Red).pointerInput(Unit) {})
-            }
-        ) {
-            article?.let { article ->
-                val color = MaterialTheme.colors.onSurface
-                val spanStyle = remember(fontSize, color) {
-                    SpanStyle(
-                        fontSize = fontSize?.sp ?: 16.sp,
-                        fontFamily = fontFamily
+                if (showPlayerSnackBar) {
+                    PlayerSnackbar(
+                        mediaController = mediaController.value,
+                        playPauseButtonState = playPauseButtonState,
+                        onClick = { showPlayerDialog = true }
                     )
                 }
 
-                LaunchedEffect(key1 = Unit, block = {
-                    LastReadArticleController.setLastArticle(context, articleId)
-                    HistoryController.insertArticle(articleId, context)
-
-                    if (!viewModel.parsedArticleContent.isInitialized && fontSize != null) {
-                        val element =
-                            Jsoup.parse(article!!.contentHtml).getElementsByTag("body").first()!!
-                                .child(0)
-                                ?: Element("")
-
-                        viewModel.parsedArticleContent.postValue(
-                            parseChildElements(
-                                element,
-                                spanStyle,
-                                onViewImageRequest
-                            ).second
-                        )
-                        articleContentParsed = true
-                    }
-                    if (lastRead) {
-                        delay(500)
-                        Log.e("Lazylist", "last article position $lastReadArticlePosition")
-                        lazyListState.scrollToItem(lastReadArticlePosition ?: 0)
-                    }
-                })
-                val density = LocalDensity.current
-
-                Box(modifier = Modifier
-                    .padding(it)
-                    .fillMaxSize()
-                    .pointerInput(Unit) {
-                        this.detectVerticalDragGestures { change, dragAmount ->
-                            lazyListState.dispatchRawDelta(
-                                change.scrollDelta.y
+            },
+            bottomBar = {
+                article?.let { article ->
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        AnimatedVisibility(
+                            modifier = Modifier.widthIn(max = 600.dp).align(Alignment.CenterEnd),
+                            visible = revealArticleContent && articleContentParsed,
+                            enter = slideInVertically { it } + fadeIn()
+                        ) {
+                            ArticleScreenBottomBar(
+                                article = article,
+                                enableBookmarkButton = userAuthenticated,
+                                onCommentsClick = onCommentsClick
                             )
                         }
-                    }) {
-                    AnimatedVisibility(
-                        modifier = Modifier.align(Alignment.TopCenter),
-                        visible = articleContentParsed &&
-                                fontSize != null &&
-                                lineHeight != null &&
-//                                (navigationTransition.currentState == EnterExitState.Visible ) &&
-                                !(article.isCorporative == true && company == null) &&
-                                revealArticleContent,
-                        enter =
-                            fadeIn(
-                                animationSpec = tween(durationMillis = 200, easing = EaseOut)
-                            ) +
-                                    slideInVertically(
-                                        animationSpec = tween(
-                                            durationMillis = 250,
-                                            easing = EaseOut
-                                        )
-                                    ) { (density.density * 32f).roundToInt() }
-                    ) {
+                    }
 
-                        SelectionContainer(modifier = Modifier.widthIn(max = 632.dp)) {
-                            ArticleContent(
-                                article = article,
-                                onAuthorClicked = { onAuthorClick(article.author!!.alias) },
-                                onHubClicked = onHubClick,
-                                onCompanyClick = onCompanyClick,
-                                onViewImageRequest = onViewImageRequest,
-                                onArticleClick = onArticleClick,
-                                fontSize = fontSize!!.sp,
-                                fontFamily = fontFamily,
-                                lineHeight = lineHeight!!.em,
-                                lazyListState = lazyListState
+                }
+            }
+        ) {
+            val coroutineScope = rememberCoroutineScope()
+            LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) {
+                coroutineScope.launch {
+                    delay(400) // minimal amount of time for article content to wait before appearing on screen (made to avoid flickering)
+                    revealArticleContent = true
+                }
+            }
+            val hideContent by remember { derivedStateOf { article == null || !articleContentParsed || (article?.isCorporative == true && company == null) || !revealArticleContent } }
+            val skeletonOffsetAnimated by animateDpAsState(
+                if (hideContent) 0.dp else -16.dp
+            )
+            val googleFont = when (fontFamilyPreference) {
+                "" -> null
+                null -> null
+                else -> {
+                    GoogleFont(fontFamilyPreference!!)
+                }
+            }
+
+            val fontFamily = googleFont?.let {
+                FontFamily(
+                    Font(googleFont = googleFont, GoogleFontProvider),
+                )
+            } ?: FontFamily.Default
+
+            RevealContainer(
+                hideContent = hideContent,
+                overlappingContent = {
+                    GenericSkeleton(
+                        modifier = Modifier
+                            .graphicsLayer {
+                                translationY = skeletonOffsetAnimated.toPx()
+                            }
+                            .fillMaxSize()
+                            .then(if (revealArticleContent) Modifier else Modifier.pointerInput(Unit) {}),
+                        articleId
+                    )
+//				Box(modifier = Modifier.fillMaxSize().background(Color.Red).pointerInput(Unit) {})
+                }
+            ) {
+                article?.let { article ->
+                    val color = MaterialTheme.colors.onSurface
+                    val spanStyle = remember(fontSize, color) {
+                        SpanStyle(
+                            fontSize = fontSize?.sp ?: 16.sp,
+                            fontFamily = fontFamily
+                        )
+                    }
+
+                    LaunchedEffect(key1 = Unit, block = {
+                        LastReadArticleController.setLastArticle(context, articleId)
+                        HistoryController.insertArticle(articleId, context)
+
+                        if (!viewModel.parsedArticleContent.isInitialized && fontSize != null) {
+                            val element =
+                                Jsoup.parse(article!!.contentHtml).getElementsByTag("body")
+                                    .first()!!
+                                    .child(0)
+                                    ?: Element("")
+
+                            viewModel.parsedArticleContent.postValue(
+                                parseChildElements(
+                                    element,
+                                    spanStyle,
+                                    onViewImageRequest
+                                ).second
                             )
+                            articleContentParsed = true
+                        }
+                        if (lastRead) {
+                            delay(500)
+                            Log.e("Lazylist", "last article position $lastReadArticlePosition")
+                            lazyListState.scrollToItem(lastReadArticlePosition ?: 0)
+                        }
+                    })
+                    val density = LocalDensity.current
+
+                    Box(
+                        modifier = Modifier
+                            .padding(it)
+                            .fillMaxSize()
+                            .pointerInput(Unit) {
+                                this.detectVerticalDragGestures { change, dragAmount ->
+                                    lazyListState.dispatchRawDelta(
+                                        change.scrollDelta.y
+                                    )
+                                }
+                            }) {
+                        AnimatedVisibility(
+                            modifier = Modifier.align(Alignment.TopCenter),
+                            visible = articleContentParsed &&
+                                    fontSize != null &&
+                                    lineHeight != null &&
+//                                (navigationTransition.currentState == EnterExitState.Visible ) &&
+                                    !(article.isCorporative == true && company == null) &&
+                                    revealArticleContent,
+                            enter =
+                                fadeIn(
+                                    animationSpec = tween(durationMillis = 200, easing = EaseOut)
+                                ) +
+                                        slideInVertically(
+                                            animationSpec = tween(
+                                                durationMillis = 250,
+                                                easing = EaseOut
+                                            )
+                                        ) { (density.density * 32f).roundToInt() }
+                        ) {
+
+                            SelectionContainer(modifier = Modifier.widthIn(max = 632.dp)) {
+                                ArticleContent(
+                                    article = article,
+                                    onAuthorClicked = { onAuthorClick(article.author!!.alias) },
+                                    onHubClicked = onHubClick,
+                                    onCompanyClick = onCompanyClick,
+                                    onViewImageRequest = onViewImageRequest,
+                                    onArticleClick = onArticleClick,
+                                    fontSize = fontSize!!.sp,
+                                    fontFamily = fontFamily,
+                                    lineHeight = lineHeight!!.em,
+                                    lazyListState = lazyListState
+                                )
+                            }
                         }
                     }
                 }

@@ -39,13 +39,10 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import coil.compose.AsyncImagePainter
 import com.garnegsoft.hubs.api.AsyncGifImage
-import com.garnegsoft.hubs.api.dataStore.HubsDataStore
-import com.garnegsoft.hubs.api.dataStore.collectPreferenceAsState
 import com.garnegsoft.hubs.api.utils.handleUrl
 import com.garnegsoft.hubs.ui.common.AsyncSvgImage
 import com.garnegsoft.hubs.ui.screens.article.html.CodeElement
@@ -363,13 +360,15 @@ fun parseElement(
             //Text(text = currentText)
             val context = LocalContext.current
             val style = LocalTextStyle.current.copy(
-                fontSize = localSpanStyle.fontSize,
+                //fontSize = localSpanStyle.fontSize,
                 color = MaterialTheme.colors.onBackground
             )
             val focusManager = LocalFocusManager.current
+            val localTextStyle = LocalTextStyle.current
+            val resizedText = remember(localTextStyle.fontSize) { AnnotatedString(currentText.text, currentText.spanStyles.map { it.copy(it.item.copy(fontSize = localTextStyle.fontSize)) }) }
             ClickableText(
-                text = currentText,
-                style = style,
+                text = resizedText,
+                style = LocalTextStyle.current,
                 onClick = {
                     focusManager.clearFocus(true)
                     currentText.getStringAnnotations(it, it).find { it.tag == "url" }?.let {
