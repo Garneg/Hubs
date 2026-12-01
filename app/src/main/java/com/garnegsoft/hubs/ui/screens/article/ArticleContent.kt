@@ -2,6 +2,7 @@ package com.garnegsoft.hubs.ui.screens.article
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -29,6 +30,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
@@ -150,9 +152,7 @@ fun ArticleContent(
             if (article.isCorporative) {
                 item {
                     DisableSelection {
-
                         val company by viewModel.company.observeAsState()
-
                         Row(
                             modifier = Modifier
 								.clip(RoundedCornerShape(8.dp))
@@ -177,7 +177,7 @@ fun ArticleContent(
                                         enabled = company == null,
                                         shape = RoundedCornerShape(4.dp)
                                     ),
-                                text = company?.title ?: "", fontWeight = FontWeight.W600,
+                                text = "Блог " + (company?.title ?: ""), fontWeight = FontWeight.W600,
                                 fontSize = 14.sp,
                                 color = MaterialTheme.colors.onBackground
                             )
@@ -347,7 +347,7 @@ fun ArticleContent(
             }
             contentNodes?.let {
                 items(items = it) {
-                    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = lineHeight, fontSize = fontSize)) {
+                    CompositionLocalProvider(LocalTextStyle provides LocalTextStyle.current.copy(lineHeight = lineHeight, fontSize = fontSize, color = MaterialTheme.colors.onBackground)) {
                         it?.invoke(spanStyle, elementsSettings)
                     }
                 }
@@ -472,8 +472,10 @@ fun ArticleContent(
                 }
             }
         }
+        if (lazyListState.layoutInfo.totalItemsCount > 0) {
+            ScrollBar(modifier = Modifier.align(Alignment.CenterEnd), lazyListState = lazyListState)
+        }
 
-        ScrollBar(modifier = Modifier.align(Alignment.CenterEnd), lazyListState = lazyListState)
 
     }
 
@@ -496,17 +498,24 @@ fun ScrollBar(
         targetValue = if (lazyListState.isScrollInProgress) 1f else 0f,
         tween(600)
     )
+    var canvasHeight by remember { mutableStateOf(1)}
+    val scrollBarPosition by animateFloatAsState(canvasHeight.toFloat() * lazyListState.firstVisibleItemIndex / lazyListState.layoutInfo.totalItemsCount)
+    val scrollBarHeight by animateFloatAsState(canvasHeight / (lazyListState.layoutInfo.totalItemsCount / lazyListState.layoutInfo.visibleItemsInfo.size).toFloat())
     val draw by remember { derivedStateOf { lazyListState.layoutInfo.totalItemsCount > 0 } }
     if (draw) {
         Canvas(modifier = modifier
 			.width(4.dp)
-			.fillMaxHeight(), onDraw = {
+			.fillMaxHeight()
+            .onGloballyPositioned {
+                canvasHeight = it.size.height
+            },
+            onDraw = {
             val topLeft = Offset(
                 0f,
-                (this.size.height * lazyListState.firstVisibleItemIndex / lazyListState.layoutInfo.totalItemsCount)
+                scrollBarPosition
             )
-            val barHeight =
-                this.size.height.roundToInt() / (lazyListState.layoutInfo.totalItemsCount / lazyListState.layoutInfo.visibleItemsInfo.size).toFloat()
+
+            val barHeight = scrollBarHeight
             drawRoundRect(
                 color = color,
                 topLeft = topLeft,
